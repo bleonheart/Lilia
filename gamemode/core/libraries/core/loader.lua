@@ -888,6 +888,8 @@ for _, compatFile in ipairs(ConditionalFiles) do
         lia.loader.include(compatFile.path, compatFile.realm or "shared")
         lia.loader.includeLibraryItems(compatFile.path)
         loadedCompatibility[#loadedCompatibility + 1] = compatFile.name
+    elseif SERVER and (compatFile.realm or "shared") ~= "server" then
+        AddCSLuaFile(compatFile.path)
     end
 end
 
