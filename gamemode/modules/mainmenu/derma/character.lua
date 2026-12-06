@@ -2343,7 +2343,18 @@ local fallbackAccent = Color(76, 164, 224)
 local fallbackText = Color(230, 239, 239)
 local fallbackBackground = Color(7, 14, 23)
 local fallbackNegative = Color(205, 74, 74)
-local attributeOrder = {"agility", "end", "strength"}
+local function getStartAttributes()
+    local attributes = {}
+    for key, attribute in SortedPairsByMemberValue(lia.attribs.list, "name") do
+        if not attribute.noStartBonus then attributes[#attributes + 1] = {
+            key = key,
+            attribute = attribute
+        } end
+    end
+
+    return attributes
+end
+
 local supportedPayloadKeys = {
     faction = true,
     name = true,
@@ -3352,8 +3363,8 @@ function PANEL:BuildPayload()
 
     if istable(payload.attribs) then
         local attribs = {}
-        for _, key in ipairs(attributeOrder) do
-            attribs[key] = math.max(math.floor(tonumber(payload.attribs[key]) or 0), 0)
+        for _, entry in ipairs(getStartAttributes()) do
+            attribs[entry.key] = math.max(math.floor(tonumber(payload.attribs[entry.key]) or 0), 0)
         end
 
         payload.attribs = attribs
@@ -4074,11 +4085,12 @@ hook.Add("RegisterCharacterCreationTabs", "liaSchemaCharacterCreatorBuiltins", f
     tabs["attributes"] = {
         name = "Attributes",
         order = 40,
+        shouldShow = function() return #getStartAttributes() > 0 end,
         onCreate = function(parent, context, creator)
             context.attribs = context.attribs or {}
             local panel = vgui.Create("DPanel", parent)
             panel:SetPaintBackground(false)
-            addPageHeading(panel, "ATTRIBUTES", "Allocate the normal Lilia starting-point budget between Agility, Endurance, and Strength.")
+            addPageHeading(panel, "ATTRIBUTES", "Allocate the available starting attribute points between the attributes defined by this schema.")
             panel.budget = hook.Run("GetMaxStartingAttributePoints", LocalPlayer(), lia.config.get("StartingAttributePoints", 30)) or lia.config.get("StartingAttributePoints", 30)
             panel.remaining = panel:Add("DPanel")
             panel.remaining.Paint = function(_, w, h)
@@ -4102,9 +4114,8 @@ hook.Add("RegisterCharacterCreationTabs", "liaSchemaCharacterCreatorBuiltins", f
                 return spent
             end
 
-            for _, key in ipairs(attributeOrder) do
-                local attribute = lia.attribs and lia.attribs.list and lia.attribs.list[key]
-                if not attribute or attribute.noStartBonus then continue end
+            for _, entry in ipairs(getStartAttributes()) do
+                local key, attribute = entry.key, entry.attribute
                 context.attribs[key] = tonumber(context.attribs[key]) or 0
                 local row = panel:Add("DPanel")
                 row.Paint = paintSection
@@ -4188,9 +4199,8 @@ hook.Add("RegisterCharacterCreationTabs", "liaSchemaCharacterCreatorBuiltins", f
         onValidate = function(context)
             local budget = hook.Run("GetMaxStartingAttributePoints", LocalPlayer(), lia.config.get("StartingAttributePoints", 30)) or lia.config.get("StartingAttributePoints", 30)
             local spent = 0
-            for _, key in ipairs(attributeOrder) do
-                local attribute = lia.attribs and lia.attribs.list and lia.attribs.list[key]
-                if not attribute or attribute.noStartBonus then return false, "A required schema attribute is unavailable: " .. key end
+            for _, entry in ipairs(getStartAttributes()) do
+                local key, attribute = entry.key, entry.attribute
                 local value = tonumber(context.attribs and context.attribs[key]) or 0
                 if value < 0 or value ~= math.floor(value) then return false, "Attribute allocations must be whole non-negative values." end
                 if attribute.startingMax and value > attribute.startingMax then return false, (attribute.name or key) .. " exceeds its starting maximum." end
@@ -4201,11 +4211,10 @@ hook.Add("RegisterCharacterCreationTabs", "liaSchemaCharacterCreatorBuiltins", f
             return true
         end,
         onBuildSummary = function(context, summary)
-            for _, key in ipairs(attributeOrder) do
-                local attribute = lia.attribs and lia.attribs.list and lia.attribs.list[key]
+            for _, entry in ipairs(getStartAttributes()) do
                 summary[#summary + 1] = {
-                    title = attribute and attribute.name or key,
-                    value = tostring(context.attribs and context.attribs[key] or 0),
+                    title = entry.attribute.name or entry.key,
+                    value = tostring(context.attribs and context.attribs[entry.key] or 0),
                     section = "attributes"
                 }
             end
