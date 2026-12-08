@@ -1,16 +1,16 @@
 ﻿local function closeAdminStickMenu()
-    if AdminStickIsOpen and IsValid(AdminStickMenu) then AdminStickMenu:Remove() end
+    if IsValid(AdminStickMenu) then AdminStickMenu:Remove() end
 end
 
 local function isSelfSelectHeld(client)
     return IsValid(client) and (client:KeyDown(IN_SPEED) or input.IsKeyDown(KEY_LSHIFT) or input.IsKeyDown(KEY_RSHIFT))
 end
 
-local function openAdminStickTarget(client, target)
+local function openAdminStickTarget(weapon, client, target)
     if not IsValid(client) or not IsValid(target) then return end
     closeAdminStickMenu()
     client.AdminStickTarget = target
-    hook.Run("OpenAdminStickUI", target)
+    hook.Run("OpenAdminStickUI", target, weapon:GetActiveMode() == "quick")
 end
 
 local function getAdminStickHUDTitle(target)
@@ -273,9 +273,9 @@ end
 
 SWEP:RegisterMode("admin", {
     name = function() return "Administrative Mode" end,
-    PrimaryAttack = function(_, client)
-        if isSelfSelectHeld(client) then return openAdminStickTarget(client, client) end
-        openAdminStickTarget(client, client:GetEyeTrace().Entity)
+    PrimaryAttack = function(weapon, client)
+        if isSelfSelectHeld(client) then return openAdminStickTarget(weapon, client, client) end
+        openAdminStickTarget(weapon, client, client:GetEyeTrace().Entity)
     end,
     SecondaryAttack = function(weapon, client)
         local target = weapon:GetTarget()
@@ -285,9 +285,9 @@ SWEP:RegisterMode("admin", {
             client:notifyError(string.format("You cannot freeze this!"))
         end
     end,
-    Reload = function(_, client)
+    Reload = function(weapon, client)
         if isSelfSelectHeld(client) then
-            openAdminStickTarget(client, client)
+            openAdminStickTarget(weapon, client, client)
         else
             closeAdminStickMenu()
             client.AdminStickTarget = nil
@@ -296,6 +296,10 @@ SWEP:RegisterMode("admin", {
     OnExit = function() closeAdminStickMenu() end
 })
 
+local quickMode = table.Copy(SWEP:GetModeDefinition("admin"))
+quickMode.name = function() return "Quick Mode" end
+quickMode.CanUse = function(client) return IsValid(client) and (client:hasPrivilege("alwaysSpawnAdminStick") or client:isStaffOnDuty()) end
+SWEP:RegisterMode("quick", quickMode)
 SWEP:RegisterMode("map_configurer", {
     name = function() return "World Configuration" end,
     CanUse = canUseMapConfigurer,
@@ -355,7 +359,7 @@ function SWEP:GetDebugHUDInfo()
     return "Debug Mode", buildDebugHUDRows(client)
 end
 
-local function drawTopRightModeHUD(title, rows)
+local function drawTopRightModeHUD(title, rows, compact)
     lia.derma.drawBoxWithText(nil, ScrW() - 24, 24, {
         title = title,
         rows = rows,
@@ -364,8 +368,9 @@ local function drawTopRightModeHUD(title, rows)
         textAlignX = TEXT_ALIGN_RIGHT,
         textAlignY = TEXT_ALIGN_TOP,
         backgroundColor = Color(25, 28, 35, 235),
-        borderRadius = 12,
-        padding = 18,
+        borderRadius = compact and 6 or 12,
+        padding = compact and 12 or 18,
+        maxWidth = compact and math.min(340, ScrW() - 48) or nil,
         blur = {
             enabled = true,
             amount = 4,
@@ -373,7 +378,7 @@ local function drawTopRightModeHUD(title, rows)
             alpha = 200
         },
         shadow = {
-            enabled = true,
+            enabled = not compact,
             offsetX = 12,
             offsetY = 12,
             color = Color(0, 0, 0, 170)
@@ -394,9 +399,18 @@ function SWEP:DrawHUD()
         return
     end
 
-    if mode ~= "admin" then return end
+    if mode ~= "admin" and mode ~= "quick" then return end
     local _, entityRows = self:GetAdminStickHUDInfo()
     local rows = entityRows or {}
+    if mode == "quick" then
+        local compactRows = {}
+        for _, row in ipairs(rows) do
+            if row.label ~= "Model" and row.label ~= "Nickname" and row.section ~= "Information" then compactRows[#compactRows + 1] = row end
+        end
+
+        rows = compactRows
+    end
+
     if #rows > 0 then
         rows[#rows + 1] = {
             divider = true
@@ -405,18 +419,18 @@ function SWEP:DrawHUD()
 
     rows[#rows + 1] = {
         label = "Reload",
-        value = ("Reload: Switch tool section"):gsub("^.-:%s*", "")
+        value = mode == "quick" and IsValid(AdminStickMenu) and "Close menu" or "Switch tool section"
     }
 
-    drawTopRightModeHUD("Administrative Mode", rows)
+    drawTopRightModeHUD(mode == "quick" and "Quick Mode" or "Administrative Mode", rows, mode == "quick")
 end
 
 function SWEP:GetAdminStickHUDInfo()
     local client = LocalPlayer()
     if not IsValid(client) or client:GetActiveWeapon() ~= self then return end
     local mode = self:GetActiveMode()
-    if mode ~= "admin" then return end
-    local target = client:GetEyeTrace().Entity
+    if mode ~= "admin" and mode ~= "quick" then return end
+    local target = mode == "quick" and self:GetTarget() or client:GetEyeTrace().Entity
     if not IsValid(target) then return end
     local rows = buildAdminStickHUDRows(client, target)
     if #rows == 0 then
@@ -463,7 +477,16 @@ function SWEP:Reload()
     if self.NextReload and self.NextReload > SysTime() then return end
     self.NextReload = SysTime() + 0.5
     local client = LocalPlayer()
-    if not isSelfSelectHeld(client) and self:CycleMode() then return end
+    if not isSelfSelectHeld(client) then
+        if self:GetActiveMode() == "quick" and IsValid(AdminStickMenu) then
+            closeAdminStickMenu()
+            client.AdminStickTarget = nil
+            return
+        end
+
+        if self:CycleMode() then return end
+    end
+
     local _, mode = self:GetActiveMode()
     if mode and mode.Reload then mode.Reload(self, client) end
 end

@@ -1,4 +1,4 @@
-lia = lia or {
+﻿lia = lia or {
     util = {},
     gui = {},
     meta = {},
@@ -302,10 +302,9 @@ function lia.loader.include(path, realm)
     if path:sub(1, #libraryPrefix) == libraryPrefix then
         local libraryPath = path:sub(#libraryPrefix + 1)
         local libraryGroup = libraryPath:match("^([^/]+)/")
-        if libraryGroup and libraryGroup ~= "core" and libraryGroup ~= "compatibility" and libraryGroup ~= "thirdparty" then
-            path = libraryPrefix .. "core/" .. libraryPath
-        end
+        if libraryGroup and libraryGroup ~= "core" and libraryGroup ~= "compatibility" and libraryGroup ~= "thirdparty" then path = libraryPrefix .. "core/" .. libraryPath end
     end
+
     local resolved = realm
     if not resolved then
         local filename = path:match("([^/\\]+)%.lua$")
@@ -339,7 +338,7 @@ end
 
 function lia.loader.includeLibraryItems(path)
     path = path:gsub("\\", "/")
-    local libraryPath = path:match("^(.-)/core%.lua$")
+    local libraryPath = path:match("^(.-)/core%.lua$") or path:match("^(.-/libraries/core/[^/]+)%.lua$") or path:match("^(.-/libraries/compatibility/[^/]+)/[^/]+%.lua$")
     local itemsPath = libraryPath and libraryPath .. "/items"
     if itemsPath and file.IsDir(itemsPath, "LUA") then lia.item.loadFromDir(itemsPath) end
 end

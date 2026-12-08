@@ -1,4 +1,4 @@
-lia.derma = lia.derma or {}
+﻿lia.derma = lia.derma or {}
 local color_disconnect = Color(210, 65, 65)
 local color_bot = Color(70, 150, 220)
 local color_online = Color(120, 180, 70)
@@ -270,9 +270,7 @@ function lia.derma.requestPlayerSelector(doClick)
 end
 
 local RNDX = lia.rndx
-
 assert(RNDX, "RNDX failed to load")
-
 lia.derma.draw = RNDX.draw
 lia.derma.drawOutlined = RNDX.drawOutlined
 lia.derma.drawTexture = RNDX.drawTexture
@@ -297,8 +295,6 @@ lia.derma.SHAPE_FIGMA = RNDX.SHAPE_FIGMA
 lia.derma.SHAPE_IOS = RNDX.SHAPE_IOS
 lia.derma.BLUR = RNDX.BLUR
 lia.derma.MANUAL_COLOR = RNDX.MANUAL_COLOR
-
-
 function lia.derma.shadowText(text, font, x, y, colortext, colorshadow, dist, xalign, yalign)
     surface.SetFont(font)
     local _, h = surface.GetTextSize(text)
@@ -1212,7 +1208,8 @@ function lia.derma.requestArguments(title, argTypes, onSubmit, defaults)
                 name = name,
                 fieldType = fieldType,
                 dataTbl = dataTbl,
-                defaultVal = defaultVal
+                defaultVal = defaultVal,
+                optional = argInfo[3]
             }
 
             table.insert(ordered, info)
@@ -1262,9 +1259,9 @@ function lia.derma.requestArguments(title, argTypes, onSubmit, defaults)
         panel.Paint = nil
         local label = vgui.Create("DLabel", panel)
         label:SetFont("LiliaFont.20")
-        label:SetText(name)
+        label:SetText(name .. (info.optional and " (optional)" or ""))
         label:SizeToContents()
-        local textW = select(1, surface.GetTextSize(name))
+        local textW = select(1, surface.GetTextSize(label:GetText()))
         local ctrl
         local isBool = fieldType == "boolean"
         if isBool then
@@ -1337,7 +1334,8 @@ function lia.derma.requestArguments(title, argTypes, onSubmit, defaults)
 
         controls[name] = {
             ctrl = ctrl,
-            type = fieldType
+            type = fieldType,
+            optional = info.optional
         }
 
         watchers[#watchers + 1] = function()
@@ -1376,13 +1374,13 @@ function lia.derma.requestArguments(title, argTypes, onSubmit, defaults)
                 ok = true
             elseif ctl.GetSelected then
                 local txt = select(1, ctl:GetSelected())
-                ok = txt and txt ~= "" and txt ~= "Select" and txt ~= "Choose"
+                ok = data.optional or (txt and txt ~= "" and txt ~= "Select" and txt ~= "Choose")
             elseif ctl.GetValue then
                 local val = ctl:GetValue()
                 if ftype == "int" or ftype == "number" then
-                    ok = val ~= nil and val ~= "" and tonumber(val) ~= nil
+                    ok = (data.optional and (val == nil or val == "")) or (val ~= nil and val ~= "" and tonumber(val) ~= nil)
                 else
-                    ok = val ~= nil and val ~= "" and val ~= "nil"
+                    ok = (data.optional and (val == nil or val == "")) or (val ~= nil and val ~= "" and val ~= "nil")
                 end
             end
 
@@ -1408,7 +1406,11 @@ function lia.derma.requestArguments(title, argTypes, onSubmit, defaults)
                 result[k] = ctl:GetChecked()
             elseif ctl.GetSelected then
                 local txt, val = ctl:GetSelected()
-                result[k] = val or txt
+                if data.optional ~= nil then
+                    if txt and txt ~= "" and txt ~= "Select" and txt ~= "Choose" then result[k] = ctl:GetSelectedData() or txt end
+                else
+                    result[k] = val or txt
+                end
             else
                 local val = ctl:GetValue()
                 result[k] = (ftype == "int" or ftype == "number") and tonumber(val) or val
