@@ -49,3 +49,5 @@ luac.out
 /__pycache__
 fieldaudit.md
 *.pyc
+AGENTS.md
+/scripts/__pycache__
